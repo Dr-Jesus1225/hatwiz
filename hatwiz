@@ -32,6 +32,12 @@ restore_terminal() {
     fi
 }
 
+trap restore_terminal EXIT
+enter_fullscreen
+
+# Startup and manual updates use this same updater.
+update_program startup
+
 update_program() {
     local mode="${1:-manual}" script_dir tmp_file remote_url answer
     if ! command -v curl >/dev/null 2>&1; then
