@@ -12,6 +12,11 @@ YELLOW='\033[1;33m'
 RESET='\033[0m'
 
 FULLSCREEN=0
+SCRIPT_PATH="$0"
+if [[ "$SCRIPT_PATH" != */* ]]; then
+    SCRIPT_PATH="$(command -v "$SCRIPT_PATH" 2>/dev/null || printf '%s' "$SCRIPT_PATH")"
+fi
+SCRIPT_PATH="$(readlink -f "$SCRIPT_PATH" 2>/dev/null || printf '%s' "$SCRIPT_PATH")"
 
 enter_fullscreen() {
     if [[ -t 1 ]]; then
