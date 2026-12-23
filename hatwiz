@@ -27,65 +27,63 @@ restore_terminal() {
     fi
 }
 
-check_for_updates_on_startup() {
-    local script_path script_dir tmp_file remote_url
-
+update_program() {
+    local mode="${1:-manual}" script_dir tmp_file remote_url answer
     if ! command -v curl >/dev/null 2>&1; then
-        return
+        echo -e "${RED}  curl is required to update HatWiz.${RESET}"
+        [[ "$mode" == "manual" ]] && read -r -p "  Press Enter to continue..." _
+        return 1
     fi
-
-    script_path="$0"
-    if [[ "$script_path" != */* ]]; then
-        script_path="$(command -v "$script_path" 2>/dev/null || printf '%s' "$script_path")"
+    if [[ ! -f "$SCRIPT_PATH" || ! -w "$SCRIPT_PATH" ]]; then
+        echo -e "${RED}  HatWiz cannot update this installation:${RESET}"
+        echo "  $SCRIPT_PATH"
+        [[ "$mode" == "manual" ]] && read -r -p "  Press Enter to continue..." _
+        return 1
     fi
-    script_path="$(readlink -f "$script_path" 2>/dev/null || printf '%s' "$script_path")"
-
-    if [[ ! -f "$script_path" || ! -w "$script_path" ]]; then
-        return
-    fi
-
-    script_dir="$(dirname "$script_path")"
+    script_dir="$(dirname "$SCRIPT_PATH")"
     remote_url="https://raw.githubusercontent.com/Dr-Jesus1225/hatwiz/main/hatwiz"
-    tmp_file="$(mktemp "$script_dir/.hatwiz-update.XXXXXX" 2>/dev/null)" || return
-
-    printf 'Checking for HatWiz updates...\n'
-    if ! curl -fsSL --connect-timeout 5 --max-time 30 "$remote_url" -o "$tmp_file"; then
+    tmp_file="$(mktemp "$script_dir/.hatwiz-update.XXXXXX")" || return 1
+    echo -e "${CYAN}  Checking for HatWiz updates...${RESET}"
+    if ! curl -fLsS --connect-timeout 8 --max-time 45 --retry 2 "$remote_url" -o "$tmp_file"; then
         rm -f "$tmp_file"
-        printf 'Could not check for HatWiz updates. Continuing...\n\n'
-        return
+        echo -e "${YELLOW}  Could not reach GitHub. Continuing with the current version.${RESET}"
+        [[ "$mode" == "manual" ]] && read -r -p "  Press Enter to continue..." _
+        return 1
     fi
-
-    if cmp -s "$script_path" "$tmp_file"; then
+    if [[ ! -s "$tmp_file" ]] || ! bash -n "$tmp_file"; then
         rm -f "$tmp_file"
-        printf 'HatWiz is up to date.\n\n'
-        return
+        echo -e "${RED}  Downloaded update failed validation; current files are unchanged.${RESET}"
+        [[ "$mode" == "manual" ]] && read -r -p "  Press Enter to continue..." _
+        return 1
     fi
-
-    printf 'A HatWiz update is available. Update now? [y/N] '
-    read -r update_choice
-    case "$update_choice" in
+    if cmp -s "$SCRIPT_PATH" "$tmp_file"; then
+        rm -f "$tmp_file"
+        echo -e "${GREEN}  HatWiz is already up to date.${RESET}"
+        [[ "$mode" == "manual" ]] && read -r -p "  Press Enter to continue..." _
+        return 0
+    fi
+    echo -e "${YELLOW}  A HatWiz update is available.${RESET}"
+    printf "  Install it now? [y/N] "
+    read -r answer
+    case "$answer" in
         [yY]|[yY][eE][sS])
             chmod 755 "$tmp_file"
-            if mv -f "$tmp_file" "$script_path"; then
-                printf 'HatWiz updated. Restarting...\n\n'
-                exec "$script_path" "$@"
-            else
-                rm -f "$tmp_file"
-                printf 'Could not install the update. Continuing with the current version.\n\n'
+            if mv -f "$tmp_file" "$SCRIPT_PATH"; then
+                echo -e "${GREEN}  Update installed. Restarting HatWiz...${RESET}"
+                sleep 1
+                restore_terminal
+                exec "$SCRIPT_PATH"
             fi
+            rm -f "$tmp_file"
+            echo -e "${RED}  Update failed; the current version was kept.${RESET}"
             ;;
         *)
             rm -f "$tmp_file"
-            printf 'Update skipped.\n\n'
+            echo -e "${GRAY}  Update skipped.${RESET}"
             ;;
     esac
+    [[ "$mode" == "manual" ]] && read -r -p "  Press Enter to continue..." _
 }
-
-check_for_updates_on_startup
-
-trap restore_terminal EXIT
-enter_fullscreen
-
 
 banner() {
     echo -e "${CYAN}"
@@ -122,8 +120,23 @@ while true; do
     clear
     banner
 
+    echo -e "  ${WHITE}1${RESET}  Convert MP4 to MP3"
+    echo -e "  ${WHITE}2${RESET}  Update HatWiz"
+    echo -e "  ${WHITE}0${RESET}  Exit"
+    echo
+    echo -ne "  ${CYAN}Select option » ${RESET}"
+    read -r menu_choice
+    case "$menu_choice" in
+        2) clear; banner; update_program manual; continue ;;
+        0) exit 0 ;;
+        1) ;;
+        *) echo -e "  ${RED}Invalid option.${RESET}"; sleep 1; continue ;;
+    esac
+
+    clear
+    banner
     echo -e "  ${WHITE}Enter an MP4 file path${RESET}"
-    echo -e "  ${GRAY}Enter 0 to exit${RESET}"
+    echo -e "  ${GRAY}Enter 0 to return${RESET}"
     echo
     echo -ne "  ${CYAN}» ${RESET}"
     read -r input
