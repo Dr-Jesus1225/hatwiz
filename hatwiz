@@ -48,16 +48,16 @@ check_for_updates_on_startup() {
     remote_url="https://raw.githubusercontent.com/Dr-Jesus1225/hatwiz/main/hatwiz"
     tmp_file="$(mktemp "$script_dir/.hatwiz-update.XXXXXX" 2>/dev/null)" || return
 
-    printf 'Checking for HatWiz updates...\\n'
+    printf 'Checking for HatWiz updates...\n'
     if ! curl -fsSL --connect-timeout 5 --max-time 30 "$remote_url" -o "$tmp_file"; then
         rm -f "$tmp_file"
-        printf 'Could not check for HatWiz updates. Continuing...\\n\\n'
+        printf 'Could not check for HatWiz updates. Continuing...\n\n'
         return
     fi
 
     if cmp -s "$script_path" "$tmp_file"; then
         rm -f "$tmp_file"
-        printf 'HatWiz is up to date.\\n\\n'
+        printf 'HatWiz is up to date.\n\n'
         return
     fi
 
@@ -67,16 +67,16 @@ check_for_updates_on_startup() {
         [yY]|[yY][eE][sS])
             chmod 755 "$tmp_file"
             if mv -f "$tmp_file" "$script_path"; then
-                printf 'HatWiz updated. Restarting...\\n\\n'
+                printf 'HatWiz updated. Restarting...\n\n'
                 exec "$script_path" "$@"
             else
                 rm -f "$tmp_file"
-                printf 'Could not install the update. Continuing with the current version.\\n\\n'
+                printf 'Could not install the update. Continuing with the current version.\n\n'
             fi
             ;;
         *)
             rm -f "$tmp_file"
-            printf 'Update skipped.\\n\\n'
+            printf 'Update skipped.\n\n'
             ;;
     esac
 }
