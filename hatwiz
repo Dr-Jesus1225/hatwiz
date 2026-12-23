@@ -1,0 +1,138 @@
+#!/data/data/com.termux/files/usr/bin/bash
+
+set -u
+
+CYAN='\033[1;36m'
+BLUE='\033[1;34m'
+WHITE='\033[1;37m'
+GRAY='\033[0;90m'
+GREEN='\033[1;32m'
+RED='\033[1;31m'
+YELLOW='\033[1;33m'
+RESET='\033[0m'
+
+banner() {
+    echo -e "${CYAN}"
+    echo "  ╦ ╦╔═╗╔╦╗╦ ╦╦╔═╗"
+    echo "  ╠═╣╠═╣ ║ ╠═╣║╠═╣"
+    echo "  ╩ ╩╩ ╩ ╩ ╩ ╩╩╩ ╩"
+    echo -e "${GRAY}  ─────────────────────────────"
+    echo -e "  ${WHITE}MP4  →  MP3 Converter"
+    echo -e "${GRAY}  ─────────────────────────────${RESET}"
+    echo
+}
+
+random_suffix() {
+    local chars="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    local suffix="" byte i
+    for ((i=0; i<6; i++)); do
+        byte=$(od -An -N1 -tu1 /dev/urandom | tr -d ' ')
+        suffix+="${chars:$((byte % ${#chars})):1}"
+    done
+    printf '%s' "$suffix"
+}
+
+if ! command -v ffmpeg >/dev/null 2>&1; then
+    clear
+    banner
+    echo -e "${RED}  FFmpeg is not installed.${RESET}"
+    echo "  Install using: pkg install ffmpeg"
+    exit 1
+fi
+
+while true; do
+    clear
+    banner
+
+    echo -e "  ${WHITE}Enter an MP4 file path${RESET}"
+    echo -e "  ${GRAY}Enter 0 to exit${RESET}"
+    echo
+    echo -ne "  ${CYAN}» ${RESET}"
+    read -r input
+
+    input="${input%\"}"
+    input="${input#\"}"
+    input="${input%\'}"
+    input="${input#\'}"
+
+    [[ "$input" == "0" ]] && {
+        clear
+        echo
+        echo -e "  ${CYAN}HatWiz closed.${RESET}"
+        echo
+        exit 0
+    }
+
+    [[ -z "$input" ]] && continue
+
+    if [[ ! -f "$input" || ! -r "$input" ]]; then
+        echo
+        echo -e "  ${RED}File not found or inaccessible.${RESET}"
+        sleep 1.5
+        continue
+    fi
+
+    if [[ "${input,,}" != *.mp4 ]]; then
+        echo
+        echo -e "  ${RED}Please select an MP4 file.${RESET}"
+        sleep 1.5
+        continue
+    fi
+
+    dir="$(dirname "$input")"
+    filename="$(basename "$input")"
+    stem="${filename%.*}"
+    output="$dir/$stem.mp3"
+
+    clear
+    banner
+
+    if [[ -e "$output" ]]; then
+        echo -e "  ${YELLOW}An MP3 with this filename already exists.${RESET}"
+        echo
+        echo -e "  ${WHITE}1${RESET}  Overwrite existing file"
+        echo -e "  ${WHITE}2${RESET}  Save with random suffix"
+        echo -e "  ${WHITE}0${RESET}  Cancel"
+        echo
+        echo -ne "  ${CYAN}» ${RESET}"
+        read -r choice
+
+        case "$choice" in
+            1) ;;
+            2) output="$dir/$stem-$(random_suffix).mp3" ;;
+            *) continue ;;
+        esac
+    fi
+
+    tmp="$(mktemp "$dir/.hatwiz-XXXXXX")" || {
+        echo -e "  ${RED}Could not create temporary file.${RESET}"
+        sleep 1.5
+        continue
+    }
+
+    echo
+    echo -e "  ${BLUE}Converting...${RESET}"
+    echo
+
+    if ffmpeg -hide_banner -loglevel error -y \
+        -i "$input" \
+        -map 0:a:0 \
+        -vn \
+        -codec:a libmp3lame \
+        -q:a 2 \
+        -f mp3 "$tmp" &&
+        mv -f "$tmp" "$output"; then
+
+        echo -e "  ${GREEN}✓ Conversion complete!${RESET}"
+        echo
+        echo -e "  ${GRAY}Saved as:${RESET}"
+        echo -e "  ${WHITE}$output${RESET}"
+    else
+        rm -f "$tmp"
+        echo -e "  ${RED}✗ Conversion failed.${RESET}"
+    fi
+
+    echo
+    echo -e "  ${GRAY}Press Enter to return to HatWiz.${RESET}"
+    read -r
+done
