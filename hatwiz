@@ -157,7 +157,7 @@ while true; do
     input="${input%\'}"
     input="${input#\'}"
 
-    [[ "$input" == "0" ]] && exit 0
+    [[ "$input" == "0" ]] && continue
 
     [[ -z "$input" ]] && continue
 
