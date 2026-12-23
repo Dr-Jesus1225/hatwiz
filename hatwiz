@@ -27,6 +27,62 @@ restore_terminal() {
     fi
 }
 
+check_for_updates_on_startup() {
+    local script_path script_dir tmp_file remote_url
+
+    if ! command -v curl >/dev/null 2>&1; then
+        return
+    fi
+
+    script_path="$0"
+    if [[ "$script_path" != */* ]]; then
+        script_path="$(command -v "$script_path" 2>/dev/null || printf '%s' "$script_path")"
+    fi
+    script_path="$(readlink -f "$script_path" 2>/dev/null || printf '%s' "$script_path")"
+
+    if [[ ! -f "$script_path" || ! -w "$script_path" ]]; then
+        return
+    fi
+
+    script_dir="$(dirname "$script_path")"
+    remote_url="https://raw.githubusercontent.com/Dr-Jesus1225/hatwiz/main/hatwiz"
+    tmp_file="$(mktemp "$script_dir/.hatwiz-update.XXXXXX" 2>/dev/null)" || return
+
+    printf 'Checking for HatWiz updates...\\n'
+    if ! curl -fsSL --connect-timeout 5 --max-time 30 "$remote_url" -o "$tmp_file"; then
+        rm -f "$tmp_file"
+        printf 'Could not check for HatWiz updates. Continuing...\\n\\n'
+        return
+    fi
+
+    if cmp -s "$script_path" "$tmp_file"; then
+        rm -f "$tmp_file"
+        printf 'HatWiz is up to date.\\n\\n'
+        return
+    fi
+
+    printf 'A HatWiz update is available. Update now? [y/N] '
+    read -r update_choice
+    case "$update_choice" in
+        [yY]|[yY][eE][sS])
+            chmod 755 "$tmp_file"
+            if mv -f "$tmp_file" "$script_path"; then
+                printf 'HatWiz updated. Restarting...\\n\\n'
+                exec "$script_path" "$@"
+            else
+                rm -f "$tmp_file"
+                printf 'Could not install the update. Continuing with the current version.\\n\\n'
+            fi
+            ;;
+        *)
+            rm -f "$tmp_file"
+            printf 'Update skipped.\\n\\n'
+            ;;
+    esac
+}
+
+check_for_updates_on_startup
+
 trap restore_terminal EXIT
 enter_fullscreen
 
